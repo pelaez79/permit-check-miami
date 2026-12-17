@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Free Open Permit Check Miami-Dade — Search by Address</title>
+<meta name="description" content="Check open or expired building permits in unincorporated Miami-Dade by address. Free, no sign-up. See permit status before you buy, sell or list a home.">
+<link rel="alternate" hreflang="es" href="es.html">
+<style>
+:root{--ink:#0f1e2e;--accent:#0b7a5c;--warn:#c98a00;--bad:#b3261e;--bg:#f6f8f7;--card:#fff}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:var(--ink);background:var(--bg)}
+.wrap{max-width:760px;margin:0 auto;padding:24px 16px 64px}
+header{display:flex;justify-content:space-between;align-items:center;padding:8px 0}
+.logo{font-weight:800;letter-spacing:.02em}.logo span{color:var(--accent)}
+.lang a{color:var(--accent);font-weight:700;text-decoration:none}
+h1{font-size:2rem;line-height:1.15;margin:28px 0 10px}
+.sub{font-size:1.05rem;color:#3c4c5c;margin:0 0 22px}
+.card{background:var(--card);border:1px solid #dfe7e2;border-radius:16px;padding:20px;box-shadow:0 6px 24px rgba(15,30,46,.06)}
+label{font-weight:700;display:block;margin-bottom:8px}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+input[type=text],input[type=email]{flex:1;min-width:220px;padding:14px;border:1.5px solid #c4d2ca;border-radius:10px;font-size:1rem}
+button{background:var(--accent);color:#fff;border:0;border-radius:10px;padding:14px 22px;font-size:1rem;font-weight:700;cursor:pointer}
+button:disabled{opacity:.6}
+.hint{color:#5a6b7a;font-size:.9rem;margin-top:10px}
+#results{margin-top:22px}
+.permit{border:1px solid #dfe7e2;border-left:6px solid #999;border-radius:12px;padding:14px 16px;margin:12px 0;background:#fff}
+.permit.ok{border-left-color:var(--accent)}.permit.watch{border-left-color:var(--warn)}.permit.risk{border-left-color:var(--bad)}
+.badge{display:inline-block;font-weight:800;font-size:.8rem;padding:3px 10px;border-radius:999px;background:#eef3f0}
+.meta{color:#3c4c5c;font-size:.93rem;margin-top:6px;line-height:1.5}
+.cta{margin-top:26px;background:#0f1e2e;color:#fff;border-radius:16px;padding:22px}
+.cta h2{margin:0 0 8px;font-size:1.25rem}.cta p{margin:0 0 16px;color:#cfe0d8}
+.cta input{border:0}
+.fine{font-size:.85rem;color:#5a6b7a;margin-top:26px;line-height:1.55}
+h2.sec{margin:36px 0 10px;font-size:1.3rem}
+ul{line-height:1.65;color:#24384c}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header><div class="logo">Permit<span>Check</span> Miami</div><div class="lang"><a href="es.html">Español</a></div></header>
+<h1>Free open permit check in Miami-Dade</h1>
+<p class="sub">Type an address and see its building permits in seconds — open, expired or not shown closed in the county record. No sign-up, no account.</p>
+<div class="card">
+<label for="addr">Property address (unincorporated Miami-Dade)</label>
+<div class="row">
+<input type="text" id="addr" placeholder="e.g. 3141 NW 53 ST" autocomplete="street-address">
+<button id="go">Check permits — free</button>
+</div>
+<p class="hint">Use the street address as it appears on county records. Coverage today: unincorporated Miami-Dade (folio starting with 30). City portals (Miami, Doral, Coral Gables…) are not included yet.</p>
+<div id="results" aria-live="polite"></div>
+</div>
+
+<div class="cta" id="cta" hidden>
+<h2>Want the full report for this property?</h2>
+<p>Plain-language report: every permit, what each status means, what to do next and who can close it. Leave your email and we will send pricing and next steps — in writing, no calls.</p>
+<form id="lead">
+<div class="row">
+<input type="email" id="email" placeholder="you@email.com" required>
+<button type="submit">Send me the report info</button>
+</div>
+</form>
+<p class="hint" id="leadmsg" style="color:#cfe0d8"></p>
+</div>
+
+<h2 class="sec">Why check before you buy, sell or list?</h2>
+<ul>
+<li>An open or expired permit can surface in the municipal lien search and delay or kill a closing — the lender will not fund until it is resolved.</li>
+<li>Closing an old permit through an expediter typically costs $350–$1,500. Finding it early is the cheap part.</li>
+<li>Florida permits generally expire after 180 days without an approved inspection.</li>
+</ul>
+<p class="fine">How to read results: <b>Closed signal</b> = the county record shows a Certificate of Completion/Occupancy date. <b>Active</b> = approved inspection within the last 180 days. <b>Watch</b> = last approved inspection is older than 180 days. <b>Not shown closed</b> = issued over 180 days ago with no approved inspection and no completion signal in the record — it may be expired or abandoned; only the building department can confirm final status. Fire permits are excluded because their inspections are recorded elsewhere. This tool reads public Miami-Dade County permit data; it is not a title or lien search and not legal advice.</p>
+</div>
+<script>
+const SVC="https://services.arcgis.com/8Pc9XBTAsYuxx9Ny/arcgis/rest/services/miamidade_permit_data/FeatureServer/0/query";
+const $=id=>document.getElementById(id);
+let lastAddr="";
+function classify(a){
+  const now=Date.now(), d180=180*864e5;
+  if(a.CoCcDate) return ["ok","Closed signal in record"];
+  if(a.LastApprovedInspDate && now-a.LastApprovedInspDate<=d180) return ["ok","Active — recent approved inspection"];
+  if(a.LastApprovedInspDate) return ["watch","Watch — last approved inspection over 180 days ago"];
+  const issued=a.PermitIssuedDate?new Date(a.PermitIssuedDate).getTime():null;
+  if(issued && now-issued>d180) return ["risk","Not shown closed — may be expired"];
+  return ["watch","Recently issued — no approved inspection yet"];
+}
+async function check(){
+  const raw=$("addr").value.trim().toUpperCase().replace(/[^A-Z0-9 ]/g," ").replace(/\s+/g," ");
+  if(raw.length<6){$("results").innerHTML="<p>Please type a fuller street address.</p>";return;}
+  lastAddr=raw;
+  $("go").disabled=true;$("results").innerHTML="<p>Checking county records…</p>";
+  const like="%"+raw.split(" ").join("%")+"%";
+  const where="UPPER(PropertyAddress) LIKE '"+like.replace(/'/g,"''")+"' AND PermitType<>'FIRE'";
+  const p=new URLSearchParams({where,outFields:"PermitNumber,PermitType,PropertyAddress,PermitIssuedDate,LastApprovedInspDate,CoCcDate,ContractorName",orderByFields:"PermitIssuedDate DESC",resultRecordCount:"50",f:"json"});
+  try{
+    const r=await fetch(SVC+"?"+p); const j=await r.json();
+    const feats=(j.features||[]).map(f=>f.attributes);
+    if(!feats.length){
+      $("results").innerHTML="<p><b>No permits found for that address</b> in unincorporated Miami-Dade records. Check the spelling, or the property may be inside a city (Miami, Doral, Hialeah…) whose portal is not covered yet.</p>";
+    }else{
+      const counts={ok:0,watch:0,risk:0};
+      const html=feats.map(a=>{const[c,label]=classify(a);counts[c]++;
+        const issued=a.PermitIssuedDate||"—";
+        const insp=a.LastApprovedInspDate?new Date(a.LastApprovedInspDate).toISOString().slice(0,10):"none on record";
+        return `<div class="permit ${c}"><span class="badge">${label}</span>
+        <div class="meta"><b>${a.PermitType||"Permit"} #${a.PermitNumber}</b> · ${a.PropertyAddress}<br>
+        Issued: ${issued} · Last approved inspection: ${insp}${a.CoCcDate?` · Completion: ${a.CoCcDate}`:""}${a.ContractorName?`<br>Contractor: ${a.ContractorName}`:""}</div></div>`;}).join("");
+      $("results").innerHTML=`<p><b>${feats.length} permit(s) found</b> — ${counts.risk} not shown closed, ${counts.watch} to watch, ${counts.ok} active/closed signal.</p>`+html;
+    }
+    $("cta").hidden=false;
+  }catch(e){$("results").innerHTML="<p>County data could not be reached right now. Please try again in a minute.</p>";}
+  $("go").disabled=false;
+}
+$("go").addEventListener("click",check);
+$("addr").addEventListener("keydown",e=>{if(e.key==="Enter")check();});
+$("lead").addEventListener("submit",async e=>{
+  e.preventDefault();
+  const email=$("email").value.trim();
+  $("leadmsg").textContent="Sending…";
+  try{
+    const r=await fetch("https://formsubmit.co/ajax/pelaezcourier@gmail.com",{method:"POST",headers:{"Content-Type":"application/json",Accept:"application/json"},
+    body:JSON.stringify({_subject:"PermitCheck Miami — report request",email,address_searched:lastAddr,source:"permit-checker-sonda-en"})});
+    $("leadmsg").textContent=r.ok?"Got it. We will email you the report details in writing.":"Something failed — please try again.";
+  }catch(_){$("leadmsg").textContent="Something failed — please try again.";}
+});
+</script>
+</body>
+</html>
