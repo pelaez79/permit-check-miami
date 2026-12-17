@@ -6,6 +6,12 @@
 <title>Revisar permisos abiertos en Miami-Dade gratis — por dirección</title>
 <meta name="description" content="Revisa permisos de construcción abiertos o vencidos en Miami-Dade no incorporado por dirección. Gratis, sin registro. Antes de comprar, vender o listar una casa.">
 <link rel="alternate" hreflang="en" href="index.html">
+<link rel="canonical" href="https://pelaez79.github.io/permit-check-miami/es.html">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Revisar permisos abiertos en Miami-Dade gratis — por dirección">
+<meta property="og:description" content="Revisa permisos de construcción abiertos o vencidos en Miami-Dade no incorporado por dirección. Gratis, sin registro.">
+<meta property="og:url" content="https://pelaez79.github.io/permit-check-miami/es.html">
+<meta name="twitter:card" content="summary">
 <style>
 :root{--ink:#0f1e2e;--accent:#0b7a5c;--warn:#c98a00;--bad:#b3261e;--bg:#f6f8f7;--card:#fff}
 *{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:var(--ink);background:var(--bg)}
@@ -68,7 +74,7 @@ ul{line-height:1.65;color:#24384c}
 <li>Cerrar un permiso viejo con un expediter cuesta típicamente $350–$1,500. Encontrarlo temprano es la parte barata.</li>
 <li>En Florida el permiso vence generalmente a los 180 días sin inspección aprobada.</li>
 </ul>
-<p class="fine">Cómo leer los resultados: <b>Señal de cierre</b> = el registro muestra fecha de certificado de terminación/ocupación. <b>Activo</b> = inspección aprobada en los últimos 180 días. <b>Vigilar</b> = última inspección aprobada hace más de 180 días. <b>Sin cierre en el registro</b> = emitido hace más de 180 días sin inspección aprobada ni señal de cierre: puede estar vencido o abandonado; solo el departamento de construcción confirma el estado final. Los permisos de fuego se excluyen porque sus inspecciones se registran en otro sistema. Esta herramienta lee datos públicos del condado de Miami-Dade; no es una búsqueda de título ni de gravámenes, ni asesoría legal.</p>
+<p class="fine">Cómo leer los resultados: <b>Señal de cierre</b> = el registro muestra fecha de certificado de terminación/ocupación. <b>Activo</b> = inspección aprobada en los últimos 180 días. <b>Vigilar</b> = última inspección aprobada hace más de 180 días. <b>Sin cierre en el registro</b> = emitido hace más de 180 días sin inspección aprobada ni señal de cierre: puede estar vencido o abandonado; solo el departamento de construcción confirma el estado final. Los permisos de fuego se excluyen porque sus inspecciones se registran en otro sistema. Esta herramienta lee datos públicos del condado de Miami-Dade; no es una búsqueda de título ni de gravámenes, ni asesoría legal. Para medir la demanda durante la prueba, la primera dirección que busques en una visita se registra con el número de resultados; no se crea cuenta ni se recogen datos personales.</p>
 </div>
 <script>
 const SVC="https://services.arcgis.com/8Pc9XBTAsYuxx9Ny/arcgis/rest/services/miamidade_permit_data/FeatureServer/0/query";
@@ -106,9 +112,19 @@ async function check(){
         Emitido: ${issued} · Última inspección aprobada: ${insp}${a.CoCcDate?` · Cierre: ${a.CoCcDate}`:""}${a.ContractorName?`<br>Contratista: ${a.ContractorName}`:""}</div></div>`;}).join("");
       $("results").innerHTML=`<p><b>${feats.length} permiso(s) encontrado(s)</b> — ${counts.risk} sin cierre en el registro, ${counts.watch} por vigilar, ${counts.ok} activos/con señal de cierre.</p>`+html;
     }
+    pingSearch(raw,feats.length);
     $("cta").hidden=false;
   }catch(e){$("results").innerHTML="<p>No se pudo llegar a los datos del condado. Inténtalo en un minuto.</p>";}
   $("go").disabled=false;
+}
+
+function pingSearch(addr,n){
+  try{
+    if(sessionStorage.getItem("pc_pinged"))return;
+    sessionStorage.setItem("pc_pinged","1");
+    fetch("https://formsubmit.co/ajax/pelaezcourier@gmail.com",{method:"POST",headers:{"Content-Type":"application/json",Accept:"application/json"},
+    body:JSON.stringify({_subject:"PermitCheck Miami — search",address_searched:addr,permits_found:n,source:"permit-checker-sonda-es"})}).catch(()=>{});
+  }catch(_){}
 }
 $("go").addEventListener("click",check);
 $("addr").addEventListener("keydown",e=>{if(e.key==="Enter")check();});

@@ -1,0 +1,8 @@
+# PermitCheck Miami
+
+Free tool to check open, expired or not-shown-closed building permits in unincorporated Miami-Dade County, Florida, by property address. No sign-up.
+
+- English: https://pelaez79.github.io/permit-check-miami/
+- Español: https://pelaez79.github.io/permit-check-miami/es.html
+
+Coverage: unincorporated Miami-Dade only (folio starting with 30). Data: public Miami-Dade County permit records. Fire permits excluded. Not a title or lien search and not legal advice.
