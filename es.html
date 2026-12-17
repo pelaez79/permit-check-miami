@@ -99,7 +99,15 @@ async function check(){
   const p=new URLSearchParams({where,outFields:"PermitNumber,PermitType,PropertyAddress,PermitIssuedDate,LastApprovedInspDate,CoCcDate,ContractorName",orderByFields:"PermitIssuedDate DESC",resultRecordCount:"50",f:"json"});
   try{
     const r=await fetch(SVC+"?"+p); const j=await r.json();
-    const feats=(j.features||[]).map(f=>f.attributes);
+    const feats=(j.features||[]).map(f=>f.attributes).filter(a=>{
+      // Exact house-number + street match: the LIKE query alone can return
+      // e.g. 8888 or 1888 Brickell Ave for a search of 888 Brickell Ave.
+      const norm=s=>(s||"").toUpperCase().replace(/[^A-Z0-9 ]/g," ").replace(/\s+/g," ").trim();
+      const want=raw.split(" "), got=norm(a.PropertyAddress).split(" ");
+      if(!want.length||want[0]!==got[0])return false;
+      const n=Math.min(want.length,got.length);
+      return want.slice(0,n).join(" ")===got.slice(0,n).join(" ");
+    });
     if(!feats.length){
       $("results").innerHTML="<p><b>No se encontraron permisos para esa dirección</b> en los registros de Miami-Dade no incorporado. Revisa la ortografía, o la propiedad puede estar dentro de una ciudad (Miami, Doral, Hialeah…) cuyo portal aún no cubrimos.</p>";
     }else{
