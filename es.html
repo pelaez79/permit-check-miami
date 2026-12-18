@@ -32,6 +32,9 @@ button:disabled{opacity:.6}
 .permit{border:1px solid #dfe7e2;border-left:6px solid #999;border-radius:12px;padding:14px 16px;margin:12px 0;background:#fff}
 .permit.ok{border-left-color:var(--accent)}.permit.watch{border-left-color:var(--warn)}.permit.risk{border-left-color:var(--bad)}
 .badge{display:inline-block;font-weight:800;font-size:.8rem;padding:3px 10px;border-radius:999px;background:#eef3f0}
+.gate{border:1.5px dashed var(--accent);border-radius:12px;padding:16px;margin:14px 0;background:#f0f7f3}
+.gate h3{margin:0 0 6px;font-size:1.05rem}.gate p{margin:0 0 12px;color:#3c4c5c}
+.blur{filter:blur(6px);user-select:none;pointer-events:none}
 .meta{color:#3c4c5c;font-size:.93rem;margin-top:6px;line-height:1.5}
 .cta{margin-top:26px;background:#0f1e2e;color:#fff;border-radius:16px;padding:22px}
 .cta h2{margin:0 0 8px;font-size:1.25rem}.cta p{margin:0 0 16px;color:#cfe0d8}
@@ -74,12 +77,47 @@ ul{line-height:1.65;color:#24384c}
 <li>Cerrar un permiso viejo con un expediter cuesta típicamente $350–$1,500. Encontrarlo temprano es la parte barata.</li>
 <li>En Florida el permiso vence generalmente a los 180 días sin inspección aprobada.</li>
 </ul>
-<p class="fine">Cómo leer los resultados: <b>Señal de cierre</b> = el registro muestra fecha de certificado de terminación/ocupación. <b>Activo</b> = inspección aprobada en los últimos 180 días. <b>Vigilar</b> = última inspección aprobada hace más de 180 días. <b>Sin cierre en el registro</b> = emitido hace más de 180 días sin inspección aprobada ni señal de cierre: puede estar vencido o abandonado; solo el departamento de construcción confirma el estado final. Los permisos de fuego se excluyen porque sus inspecciones se registran en otro sistema. Esta herramienta lee datos públicos del condado de Miami-Dade; no es una búsqueda de título ni de gravámenes, ni asesoría legal. Para medir la demanda durante la prueba, la primera dirección que busques en una visita se registra con el número de resultados; no se crea cuenta ni se recogen datos personales.</p>
+<p class="fine">Cómo leer los resultados: <b>Señal de cierre</b> = el registro muestra fecha de certificado de terminación/ocupación. <b>Activo</b> = inspección aprobada en los últimos 180 días. <b>Vigilar</b> = última inspección aprobada hace más de 180 días. <b>Sin cierre en el registro</b> = emitido hace más de 180 días sin inspección aprobada ni señal de cierre: puede estar vencido o abandonado; solo el departamento de construcción confirma el estado final. Los permisos de fuego se excluyen porque sus inspecciones se registran en otro sistema. Esta herramienta lee datos públicos del condado de Miami-Dade; no es una búsqueda de título ni de gravámenes, ni asesoría legal. Para medir la demanda durante la prueba, la primera dirección que busques en una visita se registra con el número de resultados; no se crea cuenta. El detalle completo de los permisos se desbloquea con un email, usado solo para enviar la info del reporte y alertas de cambio de estado de esa dirección.</p>
 </div>
 <script>
 const SVC="https://services.arcgis.com/8Pc9XBTAsYuxx9Ny/arcgis/rest/services/miamidade_permit_data/FeatureServer/0/query";
 const $=id=>document.getElementById(id);
-let lastAddr="";
+let lastAddr="", lastFeats=null;
+function unlocked(){try{return !!sessionStorage.getItem("pc_unlocked")}catch(_){return false}}
+function permitRow(a){
+  const[c,label]=classify(a);
+  const issued=a.PermitIssuedDate||"—";
+  const insp=a.LastApprovedInspDate?new Date(a.LastApprovedInspDate).toISOString().slice(0,10):"ninguna en el registro";
+  const detail=`<b>${a.PermitType||"Permit"} #${a.PermitNumber}</b> · ${a.PropertyAddress}<br>Emitido: ${issued} · Última inspección aprobada: ${insp}${a.CoCcDate?` · Cierre: ${a.CoCcDate}`:""}${a.ContractorName?`<br>Contratista: ${a.ContractorName}`:""}`;
+  if(unlocked()) return `<div class="permit ${c}"><span class="badge">${label}</span><div class="meta">${detail}</div></div>`;
+  return `<div class="permit ${c}"><span class="badge">${a.PermitType||"Permit"}</span><div class="meta blur">${detail}</div></div>`;
+}
+function renderResults(){
+  if(!lastFeats)return;
+  const counts={ok:0,watch:0,risk:0};
+  lastFeats.forEach(a=>{counts[classify(a)[0]]++});
+  let html=`<p><b>${lastFeats.length} permiso(s) encontrado(s)</b> — ${counts.risk} sin cierre en el registro, ${counts.watch} por vigilar, ${counts.ok} activos/con señal de cierre.</p>`;
+  html+=lastFeats.map(permitRow).join("");
+  if(!unlocked()){
+    html+=`<div class="gate"><h3>Mira el detalle completo — gratis</h3><p>Números de permiso, fechas, estado y contratista de esta dirección, desbloqueados con tu email. También te avisamos por email si alguno de estos permisos cambia de estado. Sin llamadas, sin spam.</p><form id="gate"><div class="row"><input type="email" id="gateemail" placeholder="tu@email.com" required><button type="submit">Desbloquear detalle</button></div></form><p class="hint" id="gatemsg"></p></div>`;
+  }
+  $("results").innerHTML=html;
+  const g=$("gate");
+  if(g) g.addEventListener("submit",unlock);
+}
+async function unlock(e){
+  e.preventDefault();
+  const email=$("gateemail").value.trim();
+  $("gatemsg").textContent="Desbloqueando…";
+  try{
+    const r=await fetch("https://formsubmit.co/ajax/pelaezcourier@gmail.com",{method:"POST",headers:{"Content-Type":"application/json",Accept:"application/json"},
+    body:JSON.stringify({_subject:"PermitCheck Miami — details unlock",email,address_searched:lastAddr,source:"permit-checker-sonda-es"})});
+    if(!r.ok)throw 0;
+    try{sessionStorage.setItem("pc_unlocked","1")}catch(_){}
+    const le=$("email"); if(le) le.value=email;
+    renderResults();
+  }catch(_){$("gatemsg").textContent="Algo falló — inténtalo de nuevo.";}
+}
 function classify(a){
   const now=Date.now(), d180=180*864e5;
   if(a.CoCcDate) return ["ok","Señal de cierre en el registro"];
@@ -109,16 +147,11 @@ async function check(){
       return want.slice(0,n).join(" ")===got.slice(0,n).join(" ");
     });
     if(!feats.length){
+      lastFeats=null;
       $("results").innerHTML="<p><b>No se encontraron permisos para esa dirección</b> en los registros de Miami-Dade no incorporado. Revisa la ortografía, o la propiedad puede estar dentro de una ciudad (Miami, Doral, Hialeah…) cuyo portal aún no cubrimos.</p>";
     }else{
-      const counts={ok:0,watch:0,risk:0};
-      const html=feats.map(a=>{const[c,label]=classify(a);counts[c]++;
-        const issued=a.PermitIssuedDate||"—";
-        const insp=a.LastApprovedInspDate?new Date(a.LastApprovedInspDate).toISOString().slice(0,10):"ninguna en el registro";
-        return `<div class="permit ${c}"><span class="badge">${label}</span>
-        <div class="meta"><b>${a.PermitType||"Permit"} #${a.PermitNumber}</b> · ${a.PropertyAddress}<br>
-        Emitido: ${issued} · Última inspección aprobada: ${insp}${a.CoCcDate?` · Cierre: ${a.CoCcDate}`:""}${a.ContractorName?`<br>Contratista: ${a.ContractorName}`:""}</div></div>`;}).join("");
-      $("results").innerHTML=`<p><b>${feats.length} permiso(s) encontrado(s)</b> — ${counts.risk} sin cierre en el registro, ${counts.watch} por vigilar, ${counts.ok} activos/con señal de cierre.</p>`+html;
+      lastFeats=feats;
+      renderResults();
     }
     pingSearch(raw,feats.length);
     $("cta").hidden=false;

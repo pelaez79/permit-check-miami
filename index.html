@@ -32,6 +32,9 @@ button:disabled{opacity:.6}
 .permit{border:1px solid #dfe7e2;border-left:6px solid #999;border-radius:12px;padding:14px 16px;margin:12px 0;background:#fff}
 .permit.ok{border-left-color:var(--accent)}.permit.watch{border-left-color:var(--warn)}.permit.risk{border-left-color:var(--bad)}
 .badge{display:inline-block;font-weight:800;font-size:.8rem;padding:3px 10px;border-radius:999px;background:#eef3f0}
+.gate{border:1.5px dashed var(--accent);border-radius:12px;padding:16px;margin:14px 0;background:#f0f7f3}
+.gate h3{margin:0 0 6px;font-size:1.05rem}.gate p{margin:0 0 12px;color:#3c4c5c}
+.blur{filter:blur(6px);user-select:none;pointer-events:none}
 .meta{color:#3c4c5c;font-size:.93rem;margin-top:6px;line-height:1.5}
 .cta{margin-top:26px;background:#0f1e2e;color:#fff;border-radius:16px;padding:22px}
 .cta h2{margin:0 0 8px;font-size:1.25rem}.cta p{margin:0 0 16px;color:#cfe0d8}
@@ -74,12 +77,47 @@ ul{line-height:1.65;color:#24384c}
 <li>Closing an old permit through an expediter typically costs $350–$1,500. Finding it early is the cheap part.</li>
 <li>Florida permits generally expire after 180 days without an approved inspection.</li>
 </ul>
-<p class="fine">How to read results: <b>Closed signal</b> = the county record shows a Certificate of Completion/Occupancy date. <b>Active</b> = approved inspection within the last 180 days. <b>Watch</b> = last approved inspection is older than 180 days. <b>Not shown closed</b> = issued over 180 days ago with no approved inspection and no completion signal in the record — it may be expired or abandoned; only the building department can confirm final status. Fire permits are excluded because their inspections are recorded elsewhere. This tool reads public Miami-Dade County permit data; it is not a title or lien search and not legal advice. To measure demand during our pilot, the first address you search in a visit is logged with the result count; no account or personal data is collected.</p>
+<p class="fine">How to read results: <b>Closed signal</b> = the county record shows a Certificate of Completion/Occupancy date. <b>Active</b> = approved inspection within the last 180 days. <b>Watch</b> = last approved inspection is older than 180 days. <b>Not shown closed</b> = issued over 180 days ago with no approved inspection and no completion signal in the record — it may be expired or abandoned; only the building department can confirm final status. Fire permits are excluded because their inspections are recorded elsewhere. This tool reads public Miami-Dade County permit data; it is not a title or lien search and not legal advice. To measure demand during our pilot, the first address you search in a visit is logged with the result count; no account is created. Full permit details are unlocked with an email, used only to send report info and status-change alerts for that address.</p>
 </div>
 <script>
 const SVC="https://services.arcgis.com/8Pc9XBTAsYuxx9Ny/arcgis/rest/services/miamidade_permit_data/FeatureServer/0/query";
 const $=id=>document.getElementById(id);
-let lastAddr="";
+let lastAddr="", lastFeats=null;
+function unlocked(){try{return !!sessionStorage.getItem("pc_unlocked")}catch(_){return false}}
+function permitRow(a){
+  const[c,label]=classify(a);
+  const issued=a.PermitIssuedDate||"—";
+  const insp=a.LastApprovedInspDate?new Date(a.LastApprovedInspDate).toISOString().slice(0,10):"none on record";
+  const detail=`<b>${a.PermitType||"Permit"} #${a.PermitNumber}</b> · ${a.PropertyAddress}<br>Issued: ${issued} · Last approved inspection: ${insp}${a.CoCcDate?` · Completion: ${a.CoCcDate}`:""}${a.ContractorName?`<br>Contractor: ${a.ContractorName}`:""}`;
+  if(unlocked()) return `<div class="permit ${c}"><span class="badge">${label}</span><div class="meta">${detail}</div></div>`;
+  return `<div class="permit ${c}"><span class="badge">${a.PermitType||"Permit"}</span><div class="meta blur">${detail}</div></div>`;
+}
+function renderResults(){
+  if(!lastFeats)return;
+  const counts={ok:0,watch:0,risk:0};
+  lastFeats.forEach(a=>{counts[classify(a)[0]]++});
+  let html=`<p><b>${lastFeats.length} permit(s) found</b> — ${counts.risk} not shown closed, ${counts.watch} to watch, ${counts.ok} active/closed signal.</p>`;
+  html+=lastFeats.map(permitRow).join("");
+  if(!unlocked()){
+    html+=`<div class="gate"><h3>See the full details — free</h3><p>Permit numbers, dates, status and contractor for this address, unlocked with your email. We will also email you if one of these permits changes status. No calls, no spam.</p><form id="gate"><div class="row"><input type="email" id="gateemail" placeholder="you@email.com" required><button type="submit">Unlock details</button></div></form><p class="hint" id="gatemsg"></p></div>`;
+  }
+  $("results").innerHTML=html;
+  const g=$("gate");
+  if(g) g.addEventListener("submit",unlock);
+}
+async function unlock(e){
+  e.preventDefault();
+  const email=$("gateemail").value.trim();
+  $("gatemsg").textContent="Unlocking…";
+  try{
+    const r=await fetch("https://formsubmit.co/ajax/pelaezcourier@gmail.com",{method:"POST",headers:{"Content-Type":"application/json",Accept:"application/json"},
+    body:JSON.stringify({_subject:"PermitCheck Miami — details unlock",email,address_searched:lastAddr,source:"permit-checker-sonda-en"})});
+    if(!r.ok)throw 0;
+    try{sessionStorage.setItem("pc_unlocked","1")}catch(_){}
+    const le=$("email"); if(le) le.value=email;
+    renderResults();
+  }catch(_){$("gatemsg").textContent="Something failed — please try again.";}
+}
 function classify(a){
   const now=Date.now(), d180=180*864e5;
   if(a.CoCcDate) return ["ok","Closed signal in record"];
@@ -109,16 +147,11 @@ async function check(){
       return want.slice(0,n).join(" ")===got.slice(0,n).join(" ");
     });
     if(!feats.length){
+      lastFeats=null;
       $("results").innerHTML="<p><b>No permits found for that address</b> in unincorporated Miami-Dade records. Check the spelling, or the property may be inside a city (Miami, Doral, Hialeah…) whose portal is not covered yet.</p>";
     }else{
-      const counts={ok:0,watch:0,risk:0};
-      const html=feats.map(a=>{const[c,label]=classify(a);counts[c]++;
-        const issued=a.PermitIssuedDate||"—";
-        const insp=a.LastApprovedInspDate?new Date(a.LastApprovedInspDate).toISOString().slice(0,10):"none on record";
-        return `<div class="permit ${c}"><span class="badge">${label}</span>
-        <div class="meta"><b>${a.PermitType||"Permit"} #${a.PermitNumber}</b> · ${a.PropertyAddress}<br>
-        Issued: ${issued} · Last approved inspection: ${insp}${a.CoCcDate?` · Completion: ${a.CoCcDate}`:""}${a.ContractorName?`<br>Contractor: ${a.ContractorName}`:""}</div></div>`;}).join("");
-      $("results").innerHTML=`<p><b>${feats.length} permit(s) found</b> — ${counts.risk} not shown closed, ${counts.watch} to watch, ${counts.ok} active/closed signal.</p>`+html;
+      lastFeats=feats;
+      renderResults();
     }
     pingSearch(raw,feats.length);
     $("cta").hidden=false;
