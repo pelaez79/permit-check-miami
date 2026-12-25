@@ -110,7 +110,7 @@ async function unlock(e){
   const email=$("gateemail").value.trim();
   $("gatemsg").textContent="Desbloqueando…";
   try{
-    const r=await fetch("https://formsubmit.co/ajax/pelaezcourier@gmail.com",{method:"POST",headers:{"Content-Type":"application/json",Accept:"application/json"},
+    const r=await fetch("https://formsubmit.co/ajax/5cd309c6865749af6a50cd8f6cb04e32",{method:"POST",headers:{"Content-Type":"application/json",Accept:"application/json"},
     body:JSON.stringify({_subject:"PermitCheck Miami — details unlock",email,address_searched:lastAddr,source:"permit-checker-sonda-es"})});
     if(!r.ok)throw 0;
     try{sessionStorage.setItem("pc_unlocked","1")}catch(_){}
@@ -163,7 +163,7 @@ function pingSearch(addr,n){
   try{
     if(sessionStorage.getItem("pc_pinged"))return;
     sessionStorage.setItem("pc_pinged","1");
-    fetch("https://formsubmit.co/ajax/pelaezcourier@gmail.com",{method:"POST",headers:{"Content-Type":"application/json",Accept:"application/json"},
+    fetch("https://formsubmit.co/ajax/5cd309c6865749af6a50cd8f6cb04e32",{method:"POST",headers:{"Content-Type":"application/json",Accept:"application/json"},
     body:JSON.stringify({_subject:"PermitCheck Miami — search",address_searched:addr,permits_found:n,source:"permit-checker-sonda-es"})}).catch(()=>{});
   }catch(_){}
 }
@@ -174,7 +174,7 @@ $("lead").addEventListener("submit",async e=>{
   const email=$("email").value.trim();
   $("leadmsg").textContent="Enviando…";
   try{
-    const r=await fetch("https://formsubmit.co/ajax/pelaezcourier@gmail.com",{method:"POST",headers:{"Content-Type":"application/json",Accept:"application/json"},
+    const r=await fetch("https://formsubmit.co/ajax/5cd309c6865749af6a50cd8f6cb04e32",{method:"POST",headers:{"Content-Type":"application/json",Accept:"application/json"},
     body:JSON.stringify({_subject:"PermitCheck Miami — report request",email,address_searched:lastAddr,source:"permit-checker-sonda-es"})});
     $("leadmsg").textContent=r.ok?"Recibido. Te enviamos los detalles del reporte por email.":"Algo falló — inténtalo de nuevo.";
   }catch(_){$("leadmsg").textContent="Algo falló — inténtalo de nuevo.";}
